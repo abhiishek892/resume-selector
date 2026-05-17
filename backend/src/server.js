@@ -12,7 +12,8 @@ const port = process.env.PORT || 5000;
 app.use(
   cors({
     origin(origin, callback) {
-      const allowedOrigins = process.env.CLIENT_URL?.split(",").map((item) => item.trim()) || [];
+      const allowedOrigins =
+        process.env.CLIENT_URL?.split(",").map((item) => item.trim().replace(/\/$/, "")) || [];
 
       if (!origin || allowedOrigins.includes(origin) || /^http:\/\/localhost:\d+$/.test(origin)) {
         return callback(null, true);
