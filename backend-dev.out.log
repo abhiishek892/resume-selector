@@ -13,3 +13,7 @@ Backend running on http://localhost:5000
 [32m[nodemon] starting `node src/server.js`[39m
 ◇ injected env (5) from .env // tip: ⌁ auth for agents [www.vestauth.com]
 Backend running on http://localhost:5000
+[32m[nodemon] restarting due to changes...[39m
+[32m[nodemon] starting `node src/server.js`[39m
+◇ injected env (5) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+Backend running on http://localhost:5000
