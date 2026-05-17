@@ -6,6 +6,7 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  Star,
   Search,
   Sparkles,
   UserRound
@@ -58,6 +59,7 @@ export default function App() {
   const [job, setJob] = useState(emptyJob);
   const [candidates, setCandidates] = useState([]);
   const [shortlisted, setShortlisted] = useState([]);
+  const [selectedCandidate, setSelectedCandidate] = useState(null);
   const [aiRecommendation, setAiRecommendation] = useState("");
   const [search, setSearch] = useState("");
   const [activeDashboard, setActiveDashboard] = useState("overview");
@@ -77,6 +79,13 @@ export default function App() {
     }),
     [job]
   );
+  const autoBestCandidate = shortlisted[0] || null;
+  const bestCandidate = selectedCandidate || autoBestCandidate;
+
+  function updateShortlist(data) {
+    setShortlisted(data);
+    setSelectedCandidate(data[0] || null);
+  }
 
   async function loadCandidates(query = search) {
     setLoading((current) => ({ ...current, candidates: true }));
@@ -129,7 +138,7 @@ export default function App() {
         method: "POST",
         body: JSON.stringify(jobPayload)
       });
-      setShortlisted(data);
+      updateShortlist(data);
       setActiveDashboard("shortlist");
     } catch (error) {
       setNotice({ type: "error", message: error.message });
@@ -148,8 +157,8 @@ export default function App() {
         body: JSON.stringify(jobPayload)
       });
       setAiRecommendation(data.recommendation);
-      setShortlisted(data.basicRanking || []);
-      setActiveDashboard("ai");
+      updateShortlist(data.basicRanking || []);
+      setActiveDashboard("best");
     } catch (error) {
       setNotice({ type: "error", message: error.message });
     } finally {
@@ -201,6 +210,12 @@ export default function App() {
           onClick={() => setActiveDashboard("shortlist")}
         />
         <DashboardTab
+          active={activeDashboard === "best"}
+          icon={<Star size={18} />}
+          label="Best Candidate"
+          onClick={() => setActiveDashboard("best")}
+        />
+        <DashboardTab
           active={activeDashboard === "ai"}
           icon={<Brain size={18} />}
           label="AI Result"
@@ -234,6 +249,10 @@ export default function App() {
               <span>AI Status</span>
               <strong>{aiRecommendation ? "Ready" : "Pending"}</strong>
             </button>
+            <button className="stat-card" onClick={() => setActiveDashboard("best")}>
+              <span>Best Fit</span>
+              <strong>{bestCandidate ? bestCandidate.name : "None"}</strong>
+            </button>
           </div>
 
           <div className="overview-actions">
@@ -248,6 +267,10 @@ export default function App() {
             <button className="action-panel" onClick={() => setActiveDashboard("ai")}>
               <Sparkles size={22} />
               <span>Generate AI recommendation</span>
+            </button>
+            <button className="action-panel" onClick={() => setActiveDashboard("best")}>
+              <Star size={22} />
+              <span>Choose final best candidate</span>
             </button>
           </div>
         </section>
@@ -423,11 +446,78 @@ export default function App() {
             {shortlisted.length === 0 ? (
               <p className="empty-state">Run Basic Match or AI Shortlist to see ranked candidates.</p>
             ) : (
-              shortlisted.map((item) => <CandidateCard key={item._id} candidate={item} showScore />)
+              shortlisted.map((item, index) => (
+                <CandidateCard
+                  key={item._id}
+                  candidate={item}
+                  showScore
+                  isRecommended={index === 0}
+                  isSelected={selectedCandidate?._id === item._id}
+                  onSelect={() => {
+                    setSelectedCandidate(item);
+                    setActiveDashboard("best");
+                  }}
+                />
+              ))
             )}
           </div>
         </div>
       </section>
+      )}
+
+      {activeDashboard === "best" && (
+        <section className="dashboard-page best-grid">
+          <div className="panel best-panel">
+            <div className="panel-title">
+              <Star size={20} />
+              <h2>Best Candidate for This Job</h2>
+            </div>
+
+            {bestCandidate ? (
+              <>
+                <CandidateCard candidate={bestCandidate} showScore isSelected />
+                <div className="decision-summary">
+                  <h3>Selection Reason</h3>
+                  <p>
+                    {bestCandidate.name} is currently the best fit because they scored {bestCandidate.matchScore}%,
+                    matched {bestCandidate.matchedSkills?.length || 0} required skill
+                    {(bestCandidate.matchedSkills?.length || 0) === 1 ? "" : "s"}, and{" "}
+                    {bestCandidate.meetsExperience ? "they meet" : "they do not meet"} the minimum experience
+                    requirement.
+                  </p>
+                </div>
+              </>
+            ) : (
+              <p className="empty-state">Run Basic Match or AI Shortlist first, then select the best candidate.</p>
+            )}
+          </div>
+
+          <div className="panel">
+            <div className="panel-title">
+              <CheckCircle2 size={20} />
+              <h2>Choose Manually</h2>
+            </div>
+            <div className="candidate-list">
+              {shortlisted.length === 0 ? (
+                <p className="empty-state">No shortlisted candidates yet.</p>
+              ) : (
+                shortlisted.map((item, index) => (
+                  <button
+                    className={`select-row ${selectedCandidate?._id === item._id ? "active" : ""}`}
+                    key={item._id}
+                    onClick={() => setSelectedCandidate(item)}
+                    type="button"
+                  >
+                    <span>
+                      {index + 1}. {item.name}
+                    </span>
+                    <strong>{item.matchScore}%</strong>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </section>
       )}
 
       {activeDashboard === "ai" && (
@@ -458,7 +548,7 @@ function DashboardTab({ active, icon, label, onClick }) {
   );
 }
 
-function CandidateCard({ candidate, showScore = false }) {
+function CandidateCard({ candidate, showScore = false, isRecommended = false, isSelected = false, onSelect }) {
   const skills = Array.isArray(candidate.skills) ? candidate.skills : [];
   const matchedSkills = Array.isArray(candidate.matchedSkills) ? candidate.matchedSkills : [];
 
@@ -469,11 +559,15 @@ function CandidateCard({ candidate, showScore = false }) {
           <h3>{candidate.name}</h3>
           <p>{candidate.email}</p>
         </div>
-        {showScore && (
-          <div className={`score ${candidate.matchLevel?.toLowerCase() || "low"}`}>
-            {candidate.matchScore}%
-          </div>
-        )}
+        <div className="card-actions">
+          {isRecommended && <span className="recommendation-pill">Top match</span>}
+          {isSelected && <span className="selected-pill">Selected</span>}
+          {showScore && (
+            <div className={`score ${candidate.matchLevel?.toLowerCase() || "low"}`}>
+              {candidate.matchScore}%
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="skill-list">
@@ -495,6 +589,13 @@ function CandidateCard({ candidate, showScore = false }) {
       )}
 
       {candidate.bio && <p className="bio">{candidate.bio}</p>}
+
+      {onSelect && (
+        <button className="primary-button select-button" type="button" onClick={onSelect}>
+          <Star size={18} />
+          Select as Best Candidate
+        </button>
+      )}
     </article>
   );
 }
